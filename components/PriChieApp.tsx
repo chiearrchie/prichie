@@ -115,6 +115,8 @@ export function PriChieApp() {
   const [txCategoryId, setTxCategoryId] = useState('');
   const [txNote, setTxNote] = useState('');
   const [txDate, setTxDate] = useState(getTodayDateKey());
+  const [txCalcOpen, setTxCalcOpen] = useState(false);
+  const [txCalcExpr, setTxCalcExpr] = useState('');
 
   // Account form (add & edit)
   const [accName, setAccName] = useState('');
@@ -294,7 +296,35 @@ export function PriChieApp() {
     setTxCategoryId(defaultCat?.id ?? '');
     if (!txAccountId && data.accounts[0]) setTxAccountId(data.accounts[0].id);
     if (!txToAccountId && data.accounts[1]) setTxToAccountId(data.accounts[1].id);
+    setTxCalcOpen(false);
+    setTxCalcExpr('');
     setTxModalOpen(true);
+  };
+
+  const evaluateTxCalc = () => {
+    const expr = txCalcExpr.trim();
+    if (!expr) return;
+    const sanitized = expr.replace(/,/g, '.').replace(/\s+/g, '');
+    if (!/^[0-9+\-*/().]+$/.test(sanitized)) return;
+    try {
+      // eslint-disable-next-line no-new-func
+      const result = Function(`"use strict"; return (${sanitized});`)();
+      if (typeof result === 'number' && Number.isFinite(result)) {
+        const normalized = Math.max(0, Math.round(result));
+        setTxAmount(String(normalized));
+        setTxCalcExpr(String(normalized));
+      }
+    } catch {
+      // ignore invalid expression
+    }
+  };
+
+  const appendTxCalc = (token: string) => {
+    setTxCalcExpr((prev) => (prev + token).slice(0, 40));
+  };
+
+  const backspaceTxCalc = () => {
+    setTxCalcExpr((prev) => prev.slice(0, -1));
   };
 
   const submitTransaction = async (e: React.FormEvent) => {
@@ -419,7 +449,7 @@ export function PriChieApp() {
   const netMonth = data.monthIncome - data.monthExpense;
 
   return (
-    <div className="relative min-h-screen pb-[calc(6.25rem+env(safe-area-inset-bottom))]">
+    <div className="relative min-h-screen pb-[calc(9.5rem+env(safe-area-inset-bottom))] sm:pb-[calc(6.25rem+env(safe-area-inset-bottom))]">
       <AmbientBackdrop />
 
       {/* Top Floating Liquid Glass Bar */}
@@ -517,10 +547,10 @@ export function PriChieApp() {
               type="button"
               onClick={() => openQuickTxModal('expense')}
               aria-label="Catat transaksi"
-              className="liquid-button-primary inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full text-xs font-semibold sm:h-auto sm:w-auto sm:px-4 sm:py-2 sm:text-sm"
+              className="liquid-button-primary hidden items-center justify-center gap-1.5 rounded-full text-xs font-semibold sm:inline-flex sm:h-auto sm:w-auto sm:px-4 sm:py-2 sm:text-sm"
             >
               <Plus className="h-4 w-4" />
-              <span className="hidden sm:inline">Catat</span>
+              <span>Catat</span>
             </button>
           </div>
         </div>
@@ -1249,6 +1279,19 @@ export function PriChieApp() {
         )}
       </main>
 
+      {/* Mobile floating action button */}
+      <button
+        type="button"
+        onClick={() => openQuickTxModal('expense')}
+        aria-label="Catat transaksi"
+        className="liquid-button-primary fixed bottom-[calc(5.7rem+env(safe-area-inset-bottom))] left-1/2 z-50 inline-flex h-14 min-w-[176px] -translate-x-1/2 items-center justify-center gap-2 rounded-full px-6 text-sm font-bold shadow-[0_16px_36px_-10px_rgba(14,165,233,0.75)] sm:hidden"
+      >
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/20">
+          <Plus className="h-4 w-4" />
+        </span>
+        <span>Catat Transaksi</span>
+      </button>
+
       {/* Bottom Floating iOS 26 Liquid Glass Pill Dock */}
       <nav
         aria-label="Navigasi utama"
@@ -1321,9 +1364,18 @@ export function PriChieApp() {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
-              Nominal (Rp)
-            </label>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Nominal (Rp)
+              </label>
+              <button
+                type="button"
+                onClick={() => setTxCalcOpen((v) => !v)}
+                className="liquid-glass-tile rounded-full px-2.5 py-1 text-[10px] font-semibold text-sky-700 transition hover:scale-105 dark:text-sky-300"
+              >
+                {txCalcOpen ? 'Tutup kalkulator' : 'Kalkulator'}
+              </button>
+            </div>
             <input
               type="number"
               min={1}
@@ -1333,6 +1385,73 @@ export function PriChieApp() {
               placeholder="Contoh: 50000"
               className="liquid-input"
             />
+            {txCalcOpen && (
+              <div className="liquid-glass-tile mt-2 rounded-2xl p-3">
+                <div className="mb-2 flex items-center gap-2">
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={txCalcExpr}
+                    onChange={(e) => setTxCalcExpr(e.target.value.replace(/[^0-9+\-*/().,\s]/g, ''))}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        evaluateTxCalc();
+                      }
+                    }}
+                    placeholder="Contoh: 12000+8500+3000"
+                    className="liquid-input"
+                  />
+                  <button
+                    type="button"
+                    onClick={evaluateTxCalc}
+                    className="liquid-button-primary shrink-0 rounded-xl px-3 py-2 text-xs font-bold"
+                  >
+                    =
+                  </button>
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {['7','8','9','/','4','5','6','*','1','2','3','-','0','.','C','+'].map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => {
+                        if (key === 'C') {
+                          setTxCalcExpr('');
+                          return;
+                        }
+                        appendTxCalc(key);
+                      }}
+                      className="liquid-glass-tile rounded-xl px-2 py-2 text-xs font-semibold text-slate-700 transition hover:scale-[1.02] dark:text-slate-200"
+                    >
+                      {key}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={backspaceTxCalc}
+                    className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                  >
+                    Hapus 1 karakter
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      evaluateTxCalc();
+                      setTxCalcOpen(false);
+                    }}
+                    className="text-[11px] font-semibold text-sky-700 hover:underline dark:text-sky-300"
+                  >
+                    Pakai hasil
+                  </button>
+                </div>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+                  Mendukung + - * / dan tanda kurung. Hasil akan mengisi nominal.
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-3">
