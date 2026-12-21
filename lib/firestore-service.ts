@@ -258,6 +258,22 @@ export function buildDashboardPayload(
   };
 }
 
+export async function addCategory(
+  uid: string,
+  input: { name: string; type: 'expense' | 'income'; icon?: string; color?: string }
+): Promise<Category> {
+  const id = makeId('cat');
+  const payload: Category = {
+    id,
+    name: input.name.trim(),
+    type: input.type,
+    icon: input.icon || 'circle',
+    color: input.color || (input.type === 'income' ? '#10b981' : '#64748b'),
+  };
+  await setDoc(userDoc(uid, 'categories', id), payload);
+  return payload;
+}
+
 export async function addAccount(
   uid: string,
   input: { name: string; type: AccountType; balance: number; accent: string }

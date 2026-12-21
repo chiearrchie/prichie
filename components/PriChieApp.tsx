@@ -37,6 +37,7 @@ import { ScanReceiptModal } from '@/components/modals/ScanReceiptModal';
 import { getFirebaseAuth, signOutUser } from '@/lib/firebase';
 import {
   addAccount,
+  addCategory,
   addGoal,
   addTransaction,
   buildDashboardPayload,
@@ -117,6 +118,8 @@ export function PriChieApp() {
   const [txDate, setTxDate] = useState(getTodayDateKey());
   const [txCalcOpen, setTxCalcOpen] = useState(false);
   const [txCalcExpr, setTxCalcExpr] = useState('');
+  const [txNewCategoryOpen, setTxNewCategoryOpen] = useState(false);
+  const [txNewCategoryName, setTxNewCategoryName] = useState('');
 
   // Account form (add & edit)
   const [accName, setAccName] = useState('');
@@ -298,7 +301,25 @@ export function PriChieApp() {
     if (!txToAccountId && data.accounts[1]) setTxToAccountId(data.accounts[1].id);
     setTxCalcOpen(false);
     setTxCalcExpr('');
+    setTxNewCategoryOpen(false);
+    setTxNewCategoryName('');
     setTxModalOpen(true);
+  };
+
+  const submitNewTxCategory = async () => {
+    const name = txNewCategoryName.trim();
+    if (!name || txType === 'transfer' || !user) return;
+    try {
+      const created = await addCategory(user.uid, {
+        name,
+        type: txType,
+      });
+      setTxCategoryId(created.id);
+      setTxNewCategoryName('');
+      setTxNewCategoryOpen(false);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal menambah kategori');
+    }
   };
 
   const evaluateTxCalc = () => {
@@ -1491,9 +1512,18 @@ export function PriChieApp() {
               </div>
             ) : (
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
-                  Kategori
-                </label>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    Kategori
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setTxNewCategoryOpen((v) => !v)}
+                    className="text-[10px] font-semibold text-sky-700 hover:underline dark:text-sky-300"
+                  >
+                    {txNewCategoryOpen ? 'Batal' : '+ Kategori'}
+                  </button>
+                </div>
                 <select
                   value={txCategoryId}
                   onChange={(e) => setTxCategoryId(e.target.value)}
@@ -1507,6 +1537,30 @@ export function PriChieApp() {
                       </option>
                     ))}
                 </select>
+                {txNewCategoryOpen && (
+                  <div className="mt-2 flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={txNewCategoryName}
+                      onChange={(e) => setTxNewCategoryName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void submitNewTxCategory();
+                        }
+                      }}
+                      placeholder={`Kategori ${txType === 'income' ? 'pemasukan' : 'pengeluaran'} baru`}
+                      className="liquid-input"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void submitNewTxCategory()}
+                      className="liquid-button-primary shrink-0 rounded-xl px-3 py-2 text-xs font-bold"
+                    >
+                      Simpan
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
